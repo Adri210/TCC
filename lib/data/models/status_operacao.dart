@@ -1,0 +1,1 @@
+enum StatusOperacao { concluida, emAndamento, pendente, cancelada }
