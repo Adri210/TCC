@@ -10,7 +10,8 @@ class ListaVazia extends StatelessWidget {
   const ListaVazia({
     super.key,
     required this.mensagem,
-    this.icone = Icons.assignment_late_outlined, // Ícone padrão caso não seja passado outro
+    this.icone = Icons
+        .assignment_late_outlined, // Ícone padrão caso não seja passado outro
   });
 
   @override
@@ -24,7 +25,7 @@ class ListaVazia extends StatelessWidget {
             Icon(
               icone,
               size: 56,
-              color: AppColors.textSecondary.withOpacity(0.5),
+              color: AppColors.textSecondary.withValues(alpha: 0.5),
             ),
             const SizedBox(height: AppSpacing.md),
             Text(

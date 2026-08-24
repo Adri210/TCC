@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:palletsort/core/constants/app_colors.dart';
 import 'package:palletsort/core/constants/app_spacing.dart';
+import 'package:palletsort/core/router/app_router.dart';
 
 import 'package:palletsort/widgets/app_text_field.dart';
 import 'package:palletsort/widgets/primary_button.dart';
@@ -33,7 +33,9 @@ class _CadastroCdViewState extends State<CadastroCdView> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF5F7FA), // Cor de fundo levemente azulada/cinza
+      backgroundColor: const Color(
+        0xFFF5F7FA,
+      ), // Cor de fundo levemente azulada/cinza
       appBar: _buildAppBar(),
       body: ListenableBuilder(
         listenable: _vm,
@@ -73,6 +75,19 @@ class _CadastroCdViewState extends State<CadastroCdView> {
 
                 const SizedBox(height: AppSpacing.lg),
 
+                if (_vm.mensagem != null) ...[
+                  Center(
+                    child: Text(
+                      _vm.mensagem!,
+                      style: const TextStyle(
+                        color: Color(0xFF0056B3),
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: AppSpacing.md),
+                ],
+
                 // Botões de Ação
                 Center(
                   child: TextButton(
@@ -94,9 +109,8 @@ class _CadastroCdViewState extends State<CadastroCdView> {
                   width: double.infinity,
                   height: 48,
                   child: PrimaryButton(
-                    // O design diz "Cadastrar Operador", mantive fiel à imagem
-                    label: 'Cadastrar Operador',
-                    onPressed: _vm.salvar,
+                    label: _vm.isSaving ? 'Cadastrando...' : 'Cadastrar Centro',
+                    onPressed: _vm.isSaving ? null : _submit,
                   ),
                 ),
                 const SizedBox(height: AppSpacing.lg),
@@ -138,16 +152,12 @@ class _CadastroCdViewState extends State<CadastroCdView> {
       ),
       actions: [
         IconButton(
-          icon: const Icon(Icons.dark_mode_outlined, size: 22),
-          onPressed: () {},
-        ),
-        IconButton(
           icon: const Icon(
             Icons.account_circle_outlined,
             color: Color(0xFF0056b3),
             size: 26,
           ),
-          onPressed: () {},
+          onPressed: () => Navigator.pushNamed(context, AppRoutes.perfil),
         ),
         const SizedBox(width: 8),
       ],
@@ -175,7 +185,7 @@ class _CadastroCdViewState extends State<CadastroCdView> {
           _buildFieldLabel('CÓDIGO INTERNO'),
           AppTextField(
             hint: 'Ex: SP-S-001',
-            // onChanged: (v) => _vm.codigoInterno = v, // Adicionar no ViewModel
+            onChanged: (v) => _vm.codigoInterno = v,
           ),
           const SizedBox(height: AppSpacing.md),
 
@@ -183,9 +193,9 @@ class _CadastroCdViewState extends State<CadastroCdView> {
           AppTextField(
             hint: 'Qtd. Máxima',
             keyboardType: TextInputType.number,
-            // onChanged: (v) => _vm.capacidade = v, // Adicionar no ViewModel
+            onChanged: (v) => _vm.capacidade = v,
           ),
-          
+
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 24.0),
             child: Divider(color: Colors.grey.shade200, height: 1),
@@ -194,15 +204,12 @@ class _CadastroCdViewState extends State<CadastroCdView> {
           _buildFieldLabel('ENDEREÇO COMPLETO'),
           AppTextField(
             hint: 'Rua, Número, Bairro',
-            // onChanged: (v) => _vm.endereco = v, // Adicionar no ViewModel
+            onChanged: (v) => _vm.endereco = v,
           ),
           const SizedBox(height: AppSpacing.md),
 
           _buildFieldLabel('CIDADE'),
-          AppTextField(
-            hint: 'Cidade',
-            onChanged: (v) => _vm.cidade = v,
-          ),
+          AppTextField(hint: 'Cidade', onChanged: (v) => _vm.cidade = v),
           const SizedBox(height: AppSpacing.md),
 
           _buildFieldLabel('ESTADO (UF)'),
@@ -210,7 +217,10 @@ class _CadastroCdViewState extends State<CadastroCdView> {
             decoration: InputDecoration(
               hintText: 'Selecione',
               hintStyle: TextStyle(color: Colors.grey.shade500, fontSize: 14),
-              contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
+              contentPadding: const EdgeInsets.symmetric(
+                horizontal: 12,
+                vertical: 14,
+              ),
               border: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(8),
                 borderSide: BorderSide(color: Colors.grey.shade300),
@@ -271,20 +281,30 @@ class _CadastroCdViewState extends State<CadastroCdView> {
             child: Stack(
               alignment: Alignment.center,
               children: [
-                // Substitua pelo seu asset ou mapa real
-                Image.network(
-                  'https://images.unsplash.com/photo-1586528116311-ad8ed7c66324?q=80&w=600&auto=format&fit=crop', // Imagem provisória de armazéns
+                Container(
                   height: 200,
                   width: double.infinity,
-                  fit: BoxFit.cover,
-                  color: Colors.black45,
-                  colorBlendMode: BlendMode.darken,
+                  decoration: const BoxDecoration(
+                    gradient: LinearGradient(
+                      colors: [Color(0xFF12305F), Color(0xFF2563EB)],
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                    ),
+                  ),
+                  child: const Icon(
+                    Icons.warehouse_outlined,
+                    color: Colors.white54,
+                    size: 88,
+                  ),
                 ),
                 // Botão sobreposto
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 24,
+                    vertical: 12,
+                  ),
                   decoration: BoxDecoration(
-                    color: Colors.white.withOpacity(0.9),
+                    color: Colors.white.withValues(alpha: 0.9),
                     borderRadius: BorderRadius.circular(30),
                   ),
                   child: const Text(
@@ -310,5 +330,17 @@ class _CadastroCdViewState extends State<CadastroCdView> {
       padding: const EdgeInsets.only(bottom: 8.0),
       child: Text(text, style: _labelStyle),
     );
+  }
+
+  Future<void> _submit() async {
+    final saved = await _vm.salvar();
+    if (!mounted || !saved) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(_vm.mensagem ?? 'Centro cadastrado.'),
+        backgroundColor: const Color(0xFF059669),
+      ),
+    );
+    Navigator.pop(context, true);
   }
 }

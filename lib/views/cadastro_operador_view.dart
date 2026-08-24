@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:palletsort/core/constants/app_colors.dart';
 import 'package:palletsort/core/constants/app_spacing.dart';
+import 'package:palletsort/core/router/app_router.dart';
 import 'package:palletsort/widgets/app_text_field.dart';
 import 'package:palletsort/widgets/primary_button.dart';
 import 'package:palletsort/view_models/cadastro_operador_view_model.dart';
@@ -15,20 +16,11 @@ class CadastroOperadorView extends StatefulWidget {
 class _CadastroOperadorViewState extends State<CadastroOperadorView> {
   final CadastroOperadorViewModel _vm = CadastroOperadorViewModel();
 
-  // Listas para os Dropdowns
-  final List<String> _setores = [
-    'Triagem Automática',
-    'Expedição Express',
-    'Carga Pesada',
-  ];
-  final List<String> _cds = [
-    'CD São Paulo Sul',
-    'CD Curitiba - Sul',
-    'CD Belo Horizonte',
-  ];
-
-  // Estado local para o nível de acesso (Radio Button)
-  String _nivelAcesso = 'piso';
+  @override
+  void initState() {
+    super.initState();
+    _vm.loadDistributionCenters();
+  }
 
   @override
   void dispose() {
@@ -117,8 +109,10 @@ class _CadastroOperadorViewState extends State<CadastroOperadorView> {
                   width: double.infinity,
                   height: 48,
                   child: PrimaryButton(
-                    label: 'Cadastrar Operador',
-                    onPressed: _vm.salvar,
+                    label: _vm.isSaving
+                        ? 'Cadastrando...'
+                        : 'Cadastrar Operador',
+                    onPressed: _vm.isSaving ? null : _submit,
                   ),
                 ),
                 const SizedBox(height: AppSpacing.lg),
@@ -137,8 +131,8 @@ class _CadastroOperadorViewState extends State<CadastroOperadorView> {
       backgroundColor: Colors.white,
       elevation: 0,
       leading: IconButton(
-        icon: const Icon(Icons.menu, color: Color(0xFF4A4A4A)),
-        onPressed: () {},
+        icon: const Icon(Icons.arrow_back, color: Color(0xFF4A4A4A)),
+        onPressed: () => Navigator.maybePop(context),
       ),
       title: RichText(
         text: const TextSpan(
@@ -164,19 +158,11 @@ class _CadastroOperadorViewState extends State<CadastroOperadorView> {
       actions: [
         IconButton(
           icon: const Icon(
-            Icons.dark_mode_outlined,
-            size: 22,
-            color: Color(0xFF4A4A4A),
-          ),
-          onPressed: () {},
-        ),
-        IconButton(
-          icon: const Icon(
             Icons.account_circle_outlined,
             color: Color(0xFF0056b3),
             size: 26,
           ),
-          onPressed: () {},
+          onPressed: () => Navigator.pushNamed(context, AppRoutes.perfil),
         ),
         const SizedBox(width: 8),
       ],
@@ -205,21 +191,27 @@ class _CadastroOperadorViewState extends State<CadastroOperadorView> {
           AppTextField(hint: 'PS-00000', onChanged: (v) => _vm.matricula = v),
           const SizedBox(height: AppSpacing.md),
 
+          _buildFieldLabel('E-MAIL CORPORATIVO'),
+          AppTextField(
+            hint: 'nome@palletsort.com.br',
+            keyboardType: TextInputType.emailAddress,
+            onChanged: (v) => _vm.email = v,
+          ),
+          const SizedBox(height: AppSpacing.md),
+
           _buildFieldLabel('SETOR DESIGNADO'),
           _buildDropdown(
             hint: 'Selecione um setor',
-            items: _setores,
-            onChanged: (v) {
-              // Atualizar no seu ViewModel/Estado se necessário
-            },
+            items: CadastroOperadorViewModel.setores,
+            onChanged: _vm.setSetor,
           ),
           const SizedBox(height: AppSpacing.md),
 
           _buildFieldLabel('CENTRO DE DISTRIBUIÇÃO'),
           _buildDropdown(
             hint: 'Selecione o CD',
-            items: _cds,
-            onChanged: (v) => _vm.cd = v ?? _cds.first,
+            items: _vm.centrosDistribuicao,
+            onChanged: _vm.setCentroDistribuicao,
           ),
           const SizedBox(height: AppSpacing.md),
 
@@ -231,11 +223,9 @@ class _CadastroOperadorViewState extends State<CadastroOperadorView> {
             title: 'Operador de Piso',
             subtitle: 'Acesso a tarefas de separação, carga e descarga.',
             value: 'piso',
-            groupValue: _nivelAcesso,
+            groupValue: _vm.nivelAcesso,
             onChanged: (val) {
-              setState(() {
-                _nivelAcesso = val!;
-              });
+              if (val != null) _vm.setNivelAcesso(val);
             },
           ),
           const SizedBox(height: AppSpacing.sm),
@@ -245,11 +235,9 @@ class _CadastroOperadorViewState extends State<CadastroOperadorView> {
             title: 'Administrador',
             subtitle: 'Gestão completa de estoque, operadores e relatórios.',
             value: 'admin',
-            groupValue: _nivelAcesso,
+            groupValue: _vm.nivelAcesso,
             onChanged: (val) {
-              setState(() {
-                _nivelAcesso = val!;
-              });
+              if (val != null) _vm.setNivelAcesso(val);
             },
           ),
         ],
@@ -319,7 +307,11 @@ class _CadastroOperadorViewState extends State<CadastroOperadorView> {
           children: [
             Radio<String>(
               value: value,
+              // TODO: Migrar para RadioGroup quando o Flutter minimo do
+              // projeto for atualizado.
+              // ignore: deprecated_member_use
               groupValue: groupValue,
+              // ignore: deprecated_member_use
               onChanged: onChanged,
               activeColor: const Color(0xFF0056b3),
               visualDensity: VisualDensity.compact,
@@ -360,5 +352,17 @@ class _CadastroOperadorViewState extends State<CadastroOperadorView> {
       padding: const EdgeInsets.only(bottom: 8.0),
       child: Text(text, style: _labelStyle),
     );
+  }
+
+  Future<void> _submit() async {
+    final saved = await _vm.salvar();
+    if (!mounted || !saved) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(_vm.mensagem ?? 'Operador cadastrado.'),
+        backgroundColor: AppColors.success,
+      ),
+    );
+    Navigator.pop(context, true);
   }
 }

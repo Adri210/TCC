@@ -1,4 +1,8 @@
-import '../../data/mock/mock_data.dart';
+import '../../data/models/auth_session.dart';
+import '../../data/repositories/auth_repository.dart';
+import '../../data/repositories/pallet_repository.dart';
+import '../../data/repositories/profile_repository.dart';
+import '../../data/repositories/scanner_repository.dart';
 
 class ServiceLocator {
   ServiceLocator._internal();
@@ -22,5 +26,18 @@ class ServiceLocator {
 
 void setupServiceLocator() {
   final locator = ServiceLocator.instance;
-  locator.register<MockData>(MockData());
+  final sessionStore = AuthSessionStore();
+  final authRepository = AuthRepository(sessionStore: sessionStore);
+
+  locator.register<AuthSessionStore>(sessionStore);
+  locator.register<AuthRepository>(authRepository);
+  locator.register<ProfileRepository>(
+    ApiProfileRepository(sessionStore: sessionStore),
+  );
+  locator.register<PalletRepository>(
+    ApiPalletRepository(sessionStore: sessionStore),
+  );
+  locator.register<ScannerRepository>(
+    ApiScannerRepository(sessionStore: sessionStore),
+  );
 }

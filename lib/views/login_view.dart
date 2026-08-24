@@ -107,7 +107,9 @@ class _LoginViewState extends State<LoginView> {
                             borderRadius: BorderRadius.circular(32),
                             boxShadow: [
                               BoxShadow(
-                                color: const Color(0xFF007AFF).withOpacity(0.3),
+                                color: const Color(
+                                  0xFF007AFF,
+                                ).withValues(alpha: 0.3),
                                 blurRadius: 24,
                                 offset: const Offset(0, 12),
                               ),
@@ -163,11 +165,11 @@ class _LoginViewState extends State<LoginView> {
                             color: Colors.white,
                             borderRadius: BorderRadius.circular(24),
                             border: Border.all(
-                              color: AppColors.border.withOpacity(0.5),
+                              color: AppColors.border.withValues(alpha: 0.5),
                             ),
                             boxShadow: [
                               BoxShadow(
-                                color: Colors.black.withOpacity(0.04),
+                                color: Colors.black.withValues(alpha: 0.04),
                                 blurRadius: 24,
                                 offset: const Offset(0, 8),
                               ),
@@ -189,7 +191,7 @@ class _LoginViewState extends State<LoginView> {
                               const SizedBox(height: 4),
                               Text(
                                 _viewModel.requires2FA
-                                    ? 'Insira o código gerado no seu App Autenticador'
+                                    ? _twoFactorInstructions
                                     : 'Insira suas credenciais logísticas',
                                 style: const TextStyle(
                                   color: AppColors.textSecondary,
@@ -268,6 +270,27 @@ class _LoginViewState extends State<LoginView> {
                                     Icons.security,
                                   ),
                                 ),
+                                if (_viewModel.debug2FACode
+                                    case final code?) ...[
+                                  const SizedBox(height: AppSpacing.sm),
+                                  Container(
+                                    width: double.infinity,
+                                    padding: const EdgeInsets.all(
+                                      AppSpacing.sm,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: AppColors.primaryLight,
+                                      borderRadius: BorderRadius.circular(10),
+                                    ),
+                                    child: Text(
+                                      'Código temporário de demonstração: $code',
+                                      style: const TextStyle(
+                                        color: AppColors.primaryDark,
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
+                                  ),
+                                ],
                               ],
 
                               const SizedBox(height: AppSpacing.lg),
@@ -343,4 +366,12 @@ class _LoginViewState extends State<LoginView> {
         ),
         contentPadding: const EdgeInsets.symmetric(vertical: 16),
       );
+
+  String get _twoFactorInstructions {
+    final destination = _viewModel.deliveryDestination;
+    if (_viewModel.deliveryMethod == 'email' && destination != null) {
+      return 'Digite o código enviado para $destination. Ele expira em 5 minutos.';
+    }
+    return 'Digite o código temporário para concluir o acesso.';
+  }
 }

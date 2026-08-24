@@ -1,244 +1,327 @@
-import 'package:flutter/material.dart'; 
-import 'package:palletsort/core/constants/app_colors.dart'; 
-import 'package:palletsort/core/constants/app_spacing.dart'; 
-import 'package:palletsort/core/router/app_router.dart'; 
-import 'package:palletsort/view_models/lista_operadores_view_model.dart'; 
+import 'package:flutter/material.dart';
+import 'package:palletsort/core/constants/app_colors.dart';
+import 'package:palletsort/core/constants/app_spacing.dart';
+import 'package:palletsort/core/router/app_router.dart';
+import 'package:palletsort/data/models/operador.dart';
+import 'package:palletsort/view_models/lista_operadores_view_model.dart';
+import 'package:palletsort/widgets/lista_vazia.dart';
 
-class ListaOperadoresView extends StatelessWidget { 
-  const ListaOperadoresView({super.key}); 
+class ListaOperadoresView extends StatefulWidget {
+  const ListaOperadoresView({super.key});
 
-  @override 
-  Widget build(BuildContext context) { 
-    final vm = ListaOperadoresViewModel(); 
-    
-    return Scaffold( 
-      backgroundColor: const Color(0xFFF5F7FA), // Fundo azul claro/cinza
-      appBar: _buildAppBar(), 
-      body: Column(
-        children: [
-          // Barra de Pesquisa fixa no topo
-          Padding(
-            padding: const EdgeInsets.all(AppSpacing.md),
-            child: _buildSearchBar(),
-          ),
-          
-          // Lista de Operadores
-          Expanded(
-            child: ListView.separated( 
-              padding: const EdgeInsets.only(
-                left: AppSpacing.md, 
-                right: AppSpacing.md, 
-                bottom: 80, // Espaço extra para não ficar escondido atrás do FAB
-              ), 
-              itemCount: vm.operadores.length, 
-              separatorBuilder: (_, _) => const SizedBox(height: AppSpacing.md), 
-              itemBuilder: (context, i) { 
-                final o = vm.operadores[i]; 
-                return _buildOperadorCard(o);
-              }, 
+  @override
+  State<ListaOperadoresView> createState() => _ListaOperadoresViewState();
+}
+
+class _ListaOperadoresViewState extends State<ListaOperadoresView> {
+  final ListaOperadoresViewModel vm = ListaOperadoresViewModel();
+
+  @override
+  void initState() {
+    super.initState();
+    vm.load();
+  }
+
+  @override
+  void dispose() {
+    vm.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: vm,
+      builder: (context, _) => Scaffold(
+        backgroundColor: AppColors.background,
+        appBar: AppBar(
+          title: const Text('Operadores'),
+          actions: [
+            IconButton(
+              tooltip: 'Atualizar',
+              onPressed: vm.isLoading ? null : vm.load,
+              icon: const Icon(Icons.refresh_rounded),
             ),
+            IconButton(
+              tooltip: 'Perfil',
+              onPressed: () => Navigator.pushNamed(context, AppRoutes.perfil),
+              icon: const Icon(Icons.person_outline_rounded),
+            ),
+          ],
+          bottom: vm.isLoading
+              ? const PreferredSize(
+                  preferredSize: Size.fromHeight(3),
+                  child: LinearProgressIndicator(minHeight: 3),
+                )
+              : null,
+        ),
+        floatingActionButton: FloatingActionButton.extended(
+          onPressed: _openRegistration,
+          icon: const Icon(Icons.person_add_alt_1_rounded),
+          label: const Text('Novo operador'),
+        ),
+        body: Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.all(AppSpacing.md),
+              child: TextField(
+                onChanged: vm.setQuery,
+                decoration: const InputDecoration(
+                  hintText: 'Buscar por nome, matrícula ou CD',
+                  prefixIcon: Icon(Icons.search_rounded),
+                ),
+              ),
+            ),
+            if (vm.errorMessage != null)
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
+                child: _ErrorBanner(
+                  message: vm.errorMessage!,
+                  onRetry: vm.load,
+                ),
+              ),
+            Expanded(
+              child: vm.operadores.isEmpty && !vm.isLoading
+                  ? const ListaVazia(mensagem: 'Nenhum operador encontrado.')
+                  : RefreshIndicator(
+                      onRefresh: vm.load,
+                      child: LayoutBuilder(
+                        builder: (context, constraints) {
+                          final columns = constraints.maxWidth >= 1000
+                              ? 3
+                              : constraints.maxWidth >= 680
+                              ? 2
+                              : 1;
+                          return GridView.builder(
+                            physics: const AlwaysScrollableScrollPhysics(),
+                            padding: const EdgeInsets.fromLTRB(
+                              AppSpacing.md,
+                              AppSpacing.sm,
+                              AppSpacing.md,
+                              100,
+                            ),
+                            gridDelegate:
+                                SliverGridDelegateWithFixedCrossAxisCount(
+                                  crossAxisCount: columns,
+                                  crossAxisSpacing: AppSpacing.md,
+                                  mainAxisSpacing: AppSpacing.md,
+                                  childAspectRatio: columns == 1 ? 1.75 : 1.45,
+                                ),
+                            itemCount: vm.operadores.length,
+                            itemBuilder: (context, index) => _OperatorCard(
+                              operator: vm.operadores[index],
+                              onToggle: () => _toggle(vm.operadores[index]),
+                              onDelete: () => _delete(vm.operadores[index]),
+                            ),
+                          );
+                        },
+                      ),
+                    ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _openRegistration() async {
+    await Navigator.pushNamed(context, AppRoutes.cadastroOperador);
+    if (mounted) vm.load();
+  }
+
+  Future<void> _toggle(Operador operator) async {
+    final success = await vm.toggleActive(operator);
+    if (mounted) _showResult(success, 'Status do operador atualizado.');
+  }
+
+  Future<void> _delete(Operador operator) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Excluir operador?'),
+        content: Text('O cadastro de ${operator.nome} será removido.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cancelar'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            style: FilledButton.styleFrom(backgroundColor: AppColors.danger),
+            child: const Text('Excluir'),
           ),
         ],
       ),
-      // Botão Flutuante (FAB)
-      floatingActionButton: FloatingActionButton(
-        onPressed: () => Navigator.pushNamed(context, AppRoutes.cadastroOperador),
-        backgroundColor: const Color(0xFF0056b3), // Azul primário do design
-        elevation: 2,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(12),
+    );
+    if (confirmed != true) return;
+    final success = await vm.delete(operator.id);
+    if (mounted) _showResult(success, 'Operador excluído.');
+  }
+
+  void _showResult(bool success, String successMessage) {
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(
+            success ? successMessage : vm.errorMessage ?? 'Falha na operação.',
+          ),
+          backgroundColor: success ? AppColors.success : AppColors.danger,
         ),
-        child: const Icon(Icons.add, color: Colors.white, size: 28),
-      ),
-    ); 
-  } 
+      );
+  }
+}
 
-  // --- COMPONENTES VISUAIS ---
+class _OperatorCard extends StatelessWidget {
+  const _OperatorCard({
+    required this.operator,
+    required this.onToggle,
+    required this.onDelete,
+  });
 
-  PreferredSizeWidget _buildAppBar() {
-    return AppBar(
-      backgroundColor: Colors.white,
-      elevation: 0,
-      iconTheme: const IconThemeData(color: Color(0xFF4A4A4A)),
-      title: RichText(
-        text: const TextSpan(
-          style: TextStyle(fontSize: 20, letterSpacing: -0.5),
+  final Operador operator;
+  final VoidCallback onToggle;
+  final VoidCallback onDelete;
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(AppSpacing.md),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            TextSpan(
-              text: 'Pallet',
-              style: TextStyle(
-                color: Color(0xFF003366), 
-                fontWeight: FontWeight.w900,
-              ),
+            Row(
+              children: [
+                CircleAvatar(
+                  backgroundColor: AppColors.primaryLight,
+                  foregroundColor: AppColors.primaryDark,
+                  child: Text(
+                    operator.nome.isEmpty
+                        ? 'OP'
+                        : operator.nome[0].toUpperCase(),
+                    style: const TextStyle(fontWeight: FontWeight.w800),
+                  ),
+                ),
+                const SizedBox(width: AppSpacing.sm),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        operator.nome,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                      Text(
+                        operator.matricula,
+                        style: const TextStyle(
+                          color: AppColors.primary,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                PopupMenuButton<String>(
+                  onSelected: (value) {
+                    if (value == 'toggle') onToggle();
+                    if (value == 'delete') onDelete();
+                  },
+                  itemBuilder: (context) => [
+                    PopupMenuItem(
+                      value: 'toggle',
+                      child: Text(
+                        operator.ativo ? 'Pausar acesso' : 'Ativar acesso',
+                      ),
+                    ),
+                    const PopupMenuItem(
+                      value: 'delete',
+                      child: Text('Excluir'),
+                    ),
+                  ],
+                ),
+              ],
             ),
-            TextSpan(
-              text: 'Sort',
-              style: TextStyle(
-                color: Color(0xFF0056b3), 
-                fontWeight: FontWeight.w900,
+            const Spacer(),
+            _Detail(label: 'Setor', value: operator.setor),
+            const SizedBox(height: AppSpacing.sm),
+            _Detail(
+              label: 'Centro',
+              value: operator.cdNome.isEmpty ? operator.cdId : operator.cdNome,
+            ),
+            const SizedBox(height: AppSpacing.md),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: Chip(
+                avatar: Icon(
+                  Icons.circle,
+                  size: 9,
+                  color: operator.ativo ? AppColors.success : AppColors.warning,
+                ),
+                label: Text(operator.ativo ? 'Ativo' : 'Em pausa'),
               ),
             ),
           ],
         ),
       ),
-      actions: [
-        IconButton(
-          icon: const Icon(Icons.dark_mode_outlined, size: 22),
-          onPressed: () {},
-        ),
-        IconButton(
-          icon: const Icon(
-            Icons.account_circle_outlined,
-            color: Color(0xFF0056b3),
-            size: 26,
-          ),
-          onPressed: () {},
-        ),
-        const SizedBox(width: 8),
-      ],
     );
   }
+}
 
-  Widget _buildSearchBar() {
-    return Container(
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: Colors.grey.shade300),
-      ),
-      child: TextField(
-        decoration: InputDecoration(
-          hintText: 'Buscar por nome, cidade ou código...',
-          hintStyle: TextStyle(color: Colors.grey.shade500, fontSize: 14),
-          prefixIcon: const Icon(Icons.search, color: Colors.grey),
-          suffixIcon: const Icon(Icons.tune, color: Color(0xFF0056b3)), // Ícone de filtro azul
-          border: InputBorder.none,
-          contentPadding: const EdgeInsets.symmetric(vertical: 14),
-        ),
-      ),
-    );
-  }
+class _Detail extends StatelessWidget {
+  const _Detail({required this.label, required this.value});
 
-  Widget _buildOperadorCard(dynamic o) {
-    // Tratativa visual para a tag de status baseado na imagem
-    // Como a imagem mostra "ATIVO" e "EM PAUSA", estamos adaptando a variável booleana
-    final bool isAtivo = o.ativo; 
-    final Color badgeBgColor = isAtivo ? Colors.green.shade50 : Colors.orange.shade50;
-    final Color badgeTextColor = isAtivo ? Colors.green.shade700 : Colors.orange.shade700;
-    final String badgeText = isAtivo ? 'ATIVO' : 'EM PAUSA';
+  final String label;
+  final String value;
 
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: Colors.grey.shade300),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // Cabeçalho do Card (Nome, Matrícula e Badge)
-          // A foto foi removida deste Row
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              // Dados Principais
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      o.nome,
-                      style: const TextStyle(
-                        fontSize: 18,
-                        fontWeight: FontWeight.w700,
-                        color: Color(0xFF1A1A1A),
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      o.matricula, // Ex: PS-0001
-                      style: const TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w700,
-                        color: Color(0xFF0056b3),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              // Badge de Status
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                decoration: BoxDecoration(
-                  color: badgeBgColor,
-                  borderRadius: BorderRadius.circular(16),
-                ),
-                child: Text(
-                  badgeText,
-                  style: TextStyle(
-                    color: badgeTextColor,
-                    fontSize: 10,
-                    fontWeight: FontWeight.bold,
-                    letterSpacing: 0.5,
-                  ),
-                ),
-              ),
-            ],
-          ),
-          
-          const SizedBox(height: 20),
-
-          // Informações de Setor e CD
-          _buildDetailRow('Setor:', 'Triagem Automática'), // Adicione `o.setor` aqui se existir no Model
-          const SizedBox(height: 8),
-          _buildDetailRow('CD:', o.cdId),
-
-          const SizedBox(height: 16),
-          Divider(color: Colors.grey.shade200, height: 1),
-          const SizedBox(height: 12),
-
-          // Botões de Ação (Editar e Excluir)
-          Row(
-            mainAxisAlignment: MainAxisAlignment.end,
-            children: [
-              InkWell(
-                onTap: () {}, // Ação de editar
-                child: Icon(Icons.edit_outlined, color: Colors.grey.shade700, size: 22),
-              ),
-              const SizedBox(width: 16),
-              InkWell(
-                onTap: () {}, // Ação de deletar
-                child: Icon(Icons.delete_outline, color: Colors.grey.shade700, size: 22),
-              ),
-            ],
-          )
-        ],
-      ),
-    );
-  }
-
-  // Linha de detalhe formatada (Chave à esquerda, Valor à direita)
-  Widget _buildDetailRow(String label, String value) {
+  @override
+  Widget build(BuildContext context) {
     return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
-        Text(
-          label,
-          style: TextStyle(
-            color: Colors.grey.shade600,
-            fontSize: 14,
+        SizedBox(
+          width: 54,
+          child: Text(
+            label,
+            style: const TextStyle(
+              color: AppColors.textSecondary,
+              fontSize: 12,
+            ),
           ),
         ),
-        Text(
-          value,
-          style: const TextStyle(
-            color: Color(0xFF1A1A1A),
-            fontSize: 14,
-            fontWeight: FontWeight.w600,
+        Expanded(
+          child: Text(
+            value.isEmpty ? 'Não informado' : value,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(fontWeight: FontWeight.w700),
           ),
         ),
       ],
+    );
+  }
+}
+
+class _ErrorBanner extends StatelessWidget {
+  const _ErrorBanner({required this.message, required this.onRetry});
+
+  final String message;
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: const Color(0xFFFFF1F2),
+      borderRadius: BorderRadius.circular(12),
+      child: ListTile(
+        leading: const Icon(Icons.cloud_off_outlined, color: AppColors.danger),
+        title: Text(message),
+        trailing: TextButton(onPressed: onRetry, child: const Text('Tentar')),
+      ),
     );
   }
 }

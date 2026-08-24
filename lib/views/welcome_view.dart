@@ -1,6 +1,5 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
-import 'package:palletsort/core/constants/app_colors.dart';
 import 'package:palletsort/core/constants/app_spacing.dart';
 import 'package:palletsort/core/router/app_router.dart';
 
@@ -78,7 +77,8 @@ class _BoasVindasViewState extends State<BoasVindasView> {
               child: Padding(
                 padding: const EdgeInsets.symmetric(
                   horizontal: AppSpacing.lg,
-                  vertical: 24, // Este padding já garante uma margem segura no fundo
+                  vertical:
+                      24, // Este padding já garante uma margem segura no fundo
                 ),
                 child: Column(
                   mainAxisAlignment: MainAxisAlignment.center,
@@ -98,7 +98,9 @@ class _BoasVindasViewState extends State<BoasVindasView> {
                         borderRadius: BorderRadius.circular(32),
                         boxShadow: [
                           BoxShadow(
-                            color: const Color(0xFF007AFF).withOpacity(0.3),
+                            color: const Color(
+                              0xFF007AFF,
+                            ).withValues(alpha: 0.3),
                             blurRadius: 24,
                             offset: const Offset(0, 12),
                           ),
@@ -123,11 +125,13 @@ class _BoasVindasViewState extends State<BoasVindasView> {
                         ),
                         children: [
                           TextSpan(
-                              text: 'Pallet',
-                              style: TextStyle(color: Color(0xFF0047B3))),
+                            text: 'Pallet',
+                            style: TextStyle(color: Color(0xFF0047B3)),
+                          ),
                           TextSpan(
-                              text: 'Sort',
-                              style: TextStyle(color: Color(0xFF0099FF))),
+                            text: 'Sort',
+                            style: TextStyle(color: Color(0xFF0099FF)),
+                          ),
                         ],
                       ),
                     ),
@@ -150,7 +154,7 @@ class _BoasVindasViewState extends State<BoasVindasView> {
 
                     // 4. Carrossel em Card Branco
                     SizedBox(
-                      height: 240, 
+                      height: 240,
                       child: PageView.builder(
                         controller: _pageController,
                         onPageChanged: (index) {
@@ -163,7 +167,9 @@ class _BoasVindasViewState extends State<BoasVindasView> {
                           final slide = _slides[index];
                           return Container(
                             margin: const EdgeInsets.symmetric(
-                                horizontal: 4, vertical: 8),
+                              horizontal: 4,
+                              vertical: 8,
+                            ),
                             padding: const EdgeInsets.symmetric(
                               vertical: 32,
                               horizontal: AppSpacing.lg,
@@ -172,12 +178,12 @@ class _BoasVindasViewState extends State<BoasVindasView> {
                               color: Colors.white,
                               borderRadius: BorderRadius.circular(24),
                               border: Border.all(
-                                color: Colors.black.withOpacity(0.03),
+                                color: Colors.black.withValues(alpha: 0.03),
                                 width: 1,
                               ),
                               boxShadow: [
                                 BoxShadow(
-                                  color: Colors.black.withOpacity(0.04),
+                                  color: Colors.black.withValues(alpha: 0.04),
                                   blurRadius: 24,
                                   offset: const Offset(0, 8),
                                 ),
@@ -256,7 +262,10 @@ class _BoasVindasViewState extends State<BoasVindasView> {
                       onTapUp: (_) => setState(() => _isHovered = false),
                       onTapCancel: () => setState(() => _isHovered = false),
                       onTap: () {
-                        Navigator.pushReplacementNamed(context, AppRoutes.login);
+                        Navigator.pushReplacementNamed(
+                          context,
+                          AppRoutes.login,
+                        );
                       },
                       child: AnimatedScale(
                         scale: _isHovered ? 0.96 : 1.0,
@@ -270,7 +279,9 @@ class _BoasVindasViewState extends State<BoasVindasView> {
                             boxShadow: [
                               if (_isHovered)
                                 BoxShadow(
-                                  color: const Color(0xFF007AFF).withOpacity(0.3),
+                                  color: const Color(
+                                    0xFF007AFF,
+                                  ).withValues(alpha: 0.3),
                                   blurRadius: 15,
                                   offset: const Offset(0, 5),
                                 ),
